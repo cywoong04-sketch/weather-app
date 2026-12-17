@@ -38,6 +38,11 @@
           <div>
             <h2 id="location-name">-</h2>
             <p id="current-date" class="sub-text">-</p>
+            <div class="backend-meta">
+              <span id="data-source-badge" class="badge">-</span>
+              <span id="fetched-at" class="sub-text"></span>
+              <button type="button" id="refresh-btn" class="mini-btn" title="백엔드에서 강제 재수집">🔄 재수집</button>
+            </div>
           </div>
           <div class="weather-icon" id="current-icon">☀️</div>
         </div>
@@ -72,6 +77,11 @@
       <section class="card">
         <h3>주간 예보 (7일)</h3>
         <div id="daily-list" class="daily-list"></div>
+      </section>
+
+      <section class="card">
+        <h3>📦 백엔드 적재 이력 (data/weather-db.json)</h3>
+        <div id="history-list" class="history-list"></div>
       </section>
     </main>
   </div>

@@ -1,11 +1,14 @@
 const searchForm = document.getElementById("search-form");
 const cityInput = document.getElementById("city-input");
 const geoBtn = document.getElementById("geo-btn");
+const refreshBtn = document.getElementById("refresh-btn");
 const statusEl = document.getElementById("status");
 const contentEl = document.getElementById("weather-content");
 
 const locationNameEl = document.getElementById("location-name");
 const currentDateEl = document.getElementById("current-date");
+const dataSourceBadgeEl = document.getElementById("data-source-badge");
+const fetchedAtEl = document.getElementById("fetched-at");
 const currentIconEl = document.getElementById("current-icon");
 const currentTempEl = document.getElementById("current-temp");
 const weatherDescEl = document.getElementById("weather-desc");
@@ -15,6 +18,9 @@ const windSpeedEl = document.getElementById("wind-speed");
 const precipitationEl = document.getElementById("precipitation");
 const hourlyListEl = document.getElementById("hourly-list");
 const dailyListEl = document.getElementById("daily-list");
+const historyListEl = document.getElementById("history-list");
+
+let lastQuery = { type: "city", city: "Seoul" };
 
 const WMO_CODES = {
   0: ["맑음", "☀️"],
@@ -52,54 +58,64 @@ function hideStatus() {
   statusEl.classList.add("hidden");
 }
 
-async function fetchWeatherByCoords(lat, lon, displayName) {
-  showStatus("날씨 정보를 불러오는 중...");
+async function requestBackendWeather(params, refresh = false) {
+  showStatus(refresh ? "백엔드에서 실시간 데이터 재수집 중..." : "백엔드에서 날씨 데이터 조회 중...");
   try {
-    const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m` +
-      `&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min` +
-      `&timezone=auto&forecast_days=7`;
+    const qs = new URLSearchParams(params);
+    if (refresh) qs.set("refresh", "true");
 
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("날씨 API 응답 오류");
-    const data = await res.json();
-
-    renderWeather(data, displayName);
-    hideStatus();
-    contentEl.classList.remove("hidden");
-  } catch (err) {
-    showStatus("날씨 정보를 가져오지 못했습니다. 잠시 후 다시 시도해주세요.");
-    console.error(err);
-  }
-}
-
-async function searchCity(city) {
-  const trimmed = city.trim();
-  if (!trimmed) return;
-
-  showStatus(`"${trimmed}" 검색 중...`);
-  try {
-    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=1&language=ko&format=json`;
-    const res = await fetch(geoUrl);
-    if (!res.ok) throw new Error("위치 검색 오류");
-    const data = await res.json();
-
-    if (!data.results || data.results.length === 0) {
-      showStatus(`"${trimmed}"에 해당하는 도시를 찾을 수 없습니다.`);
+    const res = await fetch(`/api/weather?${qs.toString()}`);
+    const payload = await res.json();
+    if (!res.ok || !payload.ok) {
+      showStatus(payload.error || "날씨 데이터를 가져오지 못했습니다.");
       return;
     }
 
-    const place = data.results[0];
-    const name = place.country ? `${place.name}, ${place.country}` : place.name;
-    await fetchWeatherByCoords(place.latitude, place.longitude, name);
+    renderWeather(payload.weather, payload.displayName, payload.source, payload.fetchedAt);
+    hideStatus();
+    contentEl.classList.remove("hidden");
+    loadHistory();
   } catch (err) {
-    showStatus("도시 검색 중 오류가 발생했습니다.");
+    showStatus("백엔드 서버(http://localhost:8080)에 연결할 수 없습니다. server.ps1이 실행 중인지 확인하세요.");
     console.error(err);
   }
 }
 
-function renderWeather(data, displayName) {
+async function loadHistory() {
+  try {
+    const res = await fetch("/api/history");
+    const payload = await res.json();
+    if (!payload.ok) return;
+
+    historyListEl.innerHTML = "";
+    payload.items.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "history-chip";
+      const time = new Date(item.fetchedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+      btn.textContent = `${item.displayName} (${Math.round(item.temp)}° · ${time})`;
+      btn.addEventListener("click", () => {
+        if (item.key.startsWith("city:")) {
+          const city = item.key.replace("city:", "");
+          lastQuery = { type: "city", city };
+          requestBackendWeather({ city });
+        }
+      });
+      historyListEl.appendChild(btn);
+    });
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function searchCity(city, refresh = false) {
+  const trimmed = city.trim();
+  if (!trimmed) return;
+  lastQuery = { type: "city", city: trimmed };
+  requestBackendWeather({ city: trimmed }, refresh);
+}
+
+function renderWeather(data, displayName, source, fetchedAt) {
   const cur = data.current;
   const [desc, icon] = getWeatherInfo(cur.weather_code);
 
@@ -110,6 +126,11 @@ function renderWeather(data, displayName) {
     day: "numeric",
     weekday: "long",
   });
+
+  dataSourceBadgeEl.textContent = source === "live" ? "실시간 수집 후 적재" : "백엔드 적재 캐시";
+  dataSourceBadgeEl.className = `badge ${source === "live" ? "live" : ""}`;
+  fetchedAtEl.textContent = `수집: ${new Date(fetchedAt).toLocaleTimeString("ko-KR")}`;
+
   currentIconEl.textContent = icon;
   currentTempEl.textContent = `${Math.round(cur.temperature_2m)}°`;
   weatherDescEl.textContent = desc;
@@ -118,7 +139,6 @@ function renderWeather(data, displayName) {
   windSpeedEl.textContent = `${cur.wind_speed_10m} km/h`;
   precipitationEl.textContent = `${cur.precipitation} mm`;
 
-  // Hourly (next 12 hours)
   hourlyListEl.innerHTML = "";
   const nowIso = cur.time.slice(0, 13);
   let startIdx = data.hourly.time.findIndex((t) => t.startsWith(nowIso));
@@ -139,7 +159,6 @@ function renderWeather(data, displayName) {
     hourlyListEl.appendChild(item);
   }
 
-  // Daily (7 days)
   dailyListEl.innerHTML = "";
   data.daily.time.forEach((dateStr, idx) => {
     const d = new Date(dateStr);
@@ -182,7 +201,8 @@ geoBtn.addEventListener("click", () => {
   showStatus("현재 위치를 확인하는 중...");
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      fetchWeatherByCoords(pos.coords.latitude, pos.coords.longitude, "현재 위치");
+      lastQuery = { type: "coords", lat: pos.coords.latitude, lon: pos.coords.longitude, name: "현재 위치" };
+      requestBackendWeather({ lat: pos.coords.latitude, lon: pos.coords.longitude, name: "현재 위치" });
     },
     () => {
       showStatus("위치 권한이 거부되었거나 위치를 가져올 수 없습니다.");
@@ -190,5 +210,12 @@ geoBtn.addEventListener("click", () => {
   );
 });
 
-// 초기 기본 도시: 서울
+refreshBtn.addEventListener("click", () => {
+  if (lastQuery.type === "city") {
+    requestBackendWeather({ city: lastQuery.city }, true);
+  } else {
+    requestBackendWeather({ lat: lastQuery.lat, lon: lastQuery.lon, name: lastQuery.name }, true);
+  }
+});
+
 searchCity("Seoul");
