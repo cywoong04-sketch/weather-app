@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>날씨 앱</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>🌤️ 오늘의 날씨</h1>
+      <form id="search-form" class="search-box">
+        <input
+          type="text"
+          id="city-input"
+          placeholder="도시 이름을 입력하세요 (예: 서울, Busan, Tokyo)"
+          autocomplete="off"
+        />
+        <button type="submit">검색</button>
+        <button type="button" id="geo-btn" title="현재 위치">📍</button>
+      </form>
+      <div class="presets">
+        <button type="button" class="preset-btn" data-city="Seoul">서울</button>
+        <button type="button" class="preset-btn" data-city="Busan">부산</button>
+        <button type="button" class="preset-btn" data-city="Jeju">제주</button>
+        <button type="button" class="preset-btn" data-city="Tokyo">도쿄</button>
+        <button type="button" class="preset-btn" data-city="New York">뉴욕</button>
+        <button type="button" class="preset-btn" data-city="London">런던</button>
+      </div>
+    </header>
+
+    <div id="status" class="status hidden"></div>
+
+    <main id="weather-content" class="weather-content hidden">
+      <section class="card current-card">
+        <div class="current-top">
+          <div>
+            <h2 id="location-name">-</h2>
+            <p id="current-date" class="sub-text">-</p>
+          </div>
+          <div class="weather-icon" id="current-icon">☀️</div>
+        </div>
+        <div class="current-temp-row">
+          <span id="current-temp" class="temp-main">--°</span>
+          <div class="temp-meta">
+            <p id="weather-desc" class="desc">-</p>
+            <p class="sub-text">체감 <span id="apparent-temp">--°</span></p>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <span class="label">습도</span>
+            <span id="humidity" class="value">--%</span>
+          </div>
+          <div class="metric">
+            <span class="label">풍속</span>
+            <span id="wind-speed" class="value">-- km/h</span>
+          </div>
+          <div class="metric">
+            <span class="label">강수량</span>
+            <span id="precipitation" class="value">-- mm</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>시간대별 예보</h3>
+        <div id="hourly-list" class="hourly-list"></div>
+      </section>
+
+      <section class="card">
+        <h3>주간 예보 (7일)</h3>
+        <div id="daily-list" class="daily-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
